@@ -1,0 +1,157 @@
+add_series:
+  name: Add Series
+  description: Add a TV series to Sonarr.
+  fields:
+    entry_id:
+      name: Entry ID
+      description: The config entry ID of the Sonarr instance.
+      required: true
+      selector:
+        text:
+    tvdb_id:
+      name: TVDB ID
+      description: The TVDB ID of the series to add.
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    title:
+      name: Title
+      description: Series title (required by Sonarr).
+      required: true
+      selector:
+        text:
+    quality_profile_id:
+      name: Quality Profile ID
+      description: ID of the quality profile to use.
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    root_folder:
+      name: Root Folder
+      description: Root folder path where Sonarr will place the series.
+      required: true
+      selector:
+        text:
+    monitor:
+      name: Monitor
+      description: Which episodes to monitor on add.
+      required: false
+      default: all
+      selector:
+        select:
+          options:
+            - all
+            - future
+            - missing
+            - existing
+            - firstSeason
+            - latestSeason
+            - none
+    monitored:
+      name: Monitored
+      description: Whether Sonarr should monitor this series.
+      required: false
+      default: true
+      selector:
+        boolean:
+
+delete_series:
+  name: Delete Series
+  description: Remove a series from Sonarr.
+  fields:
+    entry_id:
+      name: Entry ID
+      description: The config entry ID of the Sonarr instance.
+      required: true
+      selector:
+        text:
+    series_id:
+      name: Series ID
+      description: The Sonarr internal series ID.
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    delete_files:
+      name: Delete Files
+      description: Also delete the series files from disk.
+      required: false
+      default: false
+      selector:
+        boolean:
+
+refresh_library:
+  name: Refresh Library
+  description: Trigger an immediate library refresh from Sonarr.
+  fields:
+    entry_id:
+      name: Entry ID
+      description: The config entry ID of the Sonarr instance.
+      required: true
+      selector:
+        text:
+
+toggle_monitored:
+  name: Toggle Monitored
+  description: Set the monitored state on a series, or a single season if season_number is given.
+  fields:
+    entry_id:
+      name: Entry ID
+      description: The config entry ID of the Sonarr instance.
+      required: true
+      selector:
+        text:
+    series_id:
+      name: Series ID
+      description: The Sonarr internal series ID.
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    monitored:
+      name: Monitored
+      description: Desired monitored state.
+      required: true
+      selector:
+        boolean:
+    season_number:
+      name: Season Number
+      description: If set, toggle this season instead of the whole series.
+      required: false
+      selector:
+        number:
+          min: 0
+          mode: box
+
+trigger_search:
+  name: Trigger Search
+  description: Trigger Sonarr to search for a series, or a single season if season_number is given.
+  fields:
+    entry_id:
+      name: Entry ID
+      description: The config entry ID of the Sonarr instance.
+      required: true
+      selector:
+        text:
+    series_id:
+      name: Series ID
+      description: The Sonarr internal series ID.
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    season_number:
+      name: Season Number
+      description: If set, search this season instead of the whole series.
+      required: false
+      selector:
+        number:
+          min: 0
+          mode: box
