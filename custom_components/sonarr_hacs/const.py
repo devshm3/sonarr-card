@@ -1,0 +1,2 @@
+DOMAIN = "sonarr_hacs"
+DEFAULT_POLL_INTERVAL = 30
