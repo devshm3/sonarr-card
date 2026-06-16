@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { Series, Season, QualityProfile, RootFolder, MonitorScope } from '../types.js';
 
@@ -130,6 +130,18 @@ export class SonarrSeriesDetail extends LitElement {
     if (!st) return '';
     const gb = st.sizeOnDisk / 1_000_000_000;
     return `${st.episodeFileCount}/${st.episodeCount} eps · ${gb.toFixed(1)} GB`;
+  }
+
+  protected willUpdate(changed: PropertyValues): void {
+    if (changed.has('series')) {
+      this._confirmDelete = false;
+      this._addError = undefined;
+      this._adding = false;
+      this._profileId = undefined;
+      this._folder = undefined;
+      this._monitor = 'all';
+      this._monitored = true;
+    }
   }
 
   render() {
