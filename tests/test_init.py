@@ -24,10 +24,9 @@ def mock_http(hass):
     http = MagicMock()
     http.async_register_static_paths = AsyncMock(return_value=None)
     hass.http = http
-    # The `frontend` integration is not set up in these unit tests, so the
-    # UrlManager that add_extra_js_url() mutates does not exist. Patch the
-    # injection point rather than standing up the whole frontend component.
-    with patch("custom_components.sonarr_hacs.add_extra_js_url"):
+    # Lovelace isn't set up in these unit tests, so stub the resource
+    # registration that async_setup schedules via async_at_start.
+    with patch("custom_components.sonarr_hacs._async_register_card_resource"):
         yield
 
 
