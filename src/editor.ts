@@ -1,17 +1,51 @@
 import { LitElement, html, css } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from './ha-types.js';
 import type { CardConfig } from './types.js';
+
+interface ConfigEntry {
+  entry_id: string;
+  title: string;
+  domain: string;
+}
+
+const DOMAIN = 'sonarr_hacs';
 
 @customElement('sonarr-hacs-card-editor')
 export class SonarrHacsCardEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() private _entries: ConfigEntry[] = [];
 
   private _config?: CardConfig;
+  private _entriesLoaded = false;
 
   setConfig(config: CardConfig) {
     this._config = { ...config };
     this.requestUpdate();
+  }
+
+  override updated(changed: Map<string, unknown>) {
+    if (changed.has('hass') && this.hass && !this._entriesLoaded) {
+      this._entriesLoaded = true;
+      this._loadEntries();
+    }
+  }
+
+  // The entry is auto-detected, so the card editor hides it for a single
+  // instance and only shows a picker when multiple Sonarr instances exist.
+  private async _loadEntries() {
+    try {
+      const entries = await this.hass!.connection.sendMessagePromise<ConfigEntry[]>({
+        type: 'config_entries/get',
+        domain: DOMAIN,
+      });
+      this._entries = entries.filter(e => e.domain === DOMAIN);
+      if (this._entries.length === 1 && !this._config?.entry_id) {
+        this._fire({ entry_id: this._entries[0].entry_id });
+      }
+    } catch {
+      this._entries = [];
+    }
   }
 
   static styles = css`
@@ -32,10 +66,19 @@ export class SonarrHacsCardEditor extends LitElement {
     const c = this._config;
     return html`
       <div class="form">
-        <div class="field">
-          <label>Entry ID (auto-filled; Settings → Devices & Services → Sonarr Card → ⋮ → Integration ID)</label>
-          <input .value=${c.entry_id ?? ''} @change=${this._str('entry_id')} />
-        </div>
+        ${this._entries.length > 1 ? html`
+          <div class="field">
+            <label>Sonarr Instance</label>
+            <select @change=${(e: Event) => this._fire({ entry_id: (e.target as HTMLSelectElement).value })}>
+              <option value="" ?selected=${!c.entry_id}>Select…</option>
+              ${this._entries.map(entry => html`
+                <option value=${entry.entry_id} ?selected=${c.entry_id === entry.entry_id}>
+                  ${entry.title}
+                </option>
+              `)}
+            </select>
+          </div>
+        ` : ''}
         <div class="field">
           <label>Card Title (default: "Sonarr")</label>
           <input .value=${c.card_title ?? ''} @change=${this._str('card_title')} />

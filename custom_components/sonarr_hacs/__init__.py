@@ -15,7 +15,7 @@ from .coordinator import SonarrCoordinator
 from . import services, websocket_api
 
 _LOGGER = logging.getLogger(__name__)
-_CARD_VERSION = "6"
+_CARD_VERSION = "7"
 _CARD_BASE_URL = f"/{DOMAIN}/sonarr-hacs-card.js"
 _CARD_URL = f"{_CARD_BASE_URL}?v={_CARD_VERSION}"
 
