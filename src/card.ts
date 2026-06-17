@@ -124,8 +124,8 @@ export class SonarrHacsCard extends LitElement {
     const all = this._series;
     return {
       all: all.length,
-      available: all.filter(s => s.monitored && (s.missingCount ?? 0) === 0).length,
-      missing: all.filter(s => s.monitored && (s.missingCount ?? 0) > 0).length,
+      available: all.filter(s => s.available).length,
+      missing: all.filter(s => s.monitored && !s.available).length,
       unmonitored: all.filter(s => !s.monitored).length,
       downloading: all.filter(s => s.inQueue).length,
     };

@@ -5,7 +5,8 @@ import type { Series } from '../types.js';
 function seriesStatus(s: Series): 'available' | 'downloading' | 'missing' | 'unmonitored' {
   if (s.inQueue) return 'downloading';
   if (!s.monitored) return 'unmonitored';
-  if ((s.missingCount ?? 0) === 0) return 'available';
+  // available only when episodes are actually downloaded (backend-derived)
+  if (s.available) return 'available';
   return 'missing';
 }
 

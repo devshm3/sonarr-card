@@ -25,11 +25,19 @@ def _unmonitored_series():
     return s
 
 
+def _monitored_no_files_series():
+    # Series flag monitored, but every season unmonitored: episodeCount drops to
+    # 0 so missing is 0, yet nothing is downloaded. Must NOT read as available.
+    s = {**MOCK_SERIES, "id": 4, "title": "Empty Show", "tvdbId": 444, "monitored": True}
+    s["statistics"] = {**MOCK_SERIES["statistics"], "episodeCount": 0, "episodeFileCount": 0}
+    return s
+
+
 @pytest.fixture
 async def ws_client(hass, hass_ws_client):
     coordinator = MagicMock()
     coordinator.data = {
-        "series": [_complete_series(), _missing_series(), _unmonitored_series()],
+        "series": [_complete_series(), _missing_series(), _unmonitored_series(), _monitored_no_files_series()],
         "quality_profiles": [MOCK_QUALITY_PROFILE],
         "root_folders": [MOCK_ROOT_FOLDER],
         "queue": [{"seriesId": 2, "episodeId": 50, "size": 1000, "sizeleft": 400, "timeleft": "00:10:00", "status": "downloading"}],
@@ -46,7 +54,7 @@ async def test_get_series_returns_all(ws_client):
     await ws_client.send_json({"id": 1, "type": "sonarr_hacs/get_series", "entry_id": "test_entry_id"})
     msg = await ws_client.receive_json()
     assert msg["success"] is True
-    assert len(msg["result"]["series"]) == 3
+    assert len(msg["result"]["series"]) == 4
 
 
 async def test_get_series_annotates_in_queue_and_missing(ws_client):
@@ -59,18 +67,30 @@ async def test_get_series_annotates_in_queue_and_missing(ws_client):
     assert by_id[1]["missingCount"] == 0
 
 
+async def test_available_requires_downloaded_episodes(ws_client):
+    # Complete series is available; the monitored-but-no-files series is not.
+    await ws_client.send_json({"id": 20, "type": "sonarr_hacs/get_series", "entry_id": "test_entry_id"})
+    msg = await ws_client.receive_json()
+    by_id = {s["id"]: s for s in msg["result"]["series"]}
+    assert by_id[1]["available"] is True            # 10/10 downloaded
+    assert by_id[2]["available"] is False           # missing episodes
+    assert by_id[4]["available"] is False           # monitored, 0 files, 0 missing
+
+
 async def test_get_series_filter_available(ws_client):
     await ws_client.send_json({"id": 3, "type": "sonarr_hacs/get_series", "entry_id": "test_entry_id", "filter": "available"})
     msg = await ws_client.receive_json()
     ids = {s["id"] for s in msg["result"]["series"]}
-    assert ids == {1}  # only the complete, monitored series
+    assert ids == {1}  # only the complete, monitored series with files
 
 
 async def test_get_series_filter_missing(ws_client):
     await ws_client.send_json({"id": 4, "type": "sonarr_hacs/get_series", "entry_id": "test_entry_id", "filter": "missing"})
     msg = await ws_client.receive_json()
     ids = {s["id"] for s in msg["result"]["series"]}
-    assert ids == {2}
+    # series 2 (gaps) and series 4 (monitored, nothing downloaded) — not the
+    # complete one (1) and not the unmonitored one (3)
+    assert ids == {2, 4}
 
 
 async def test_get_series_filter_downloading(ws_client):

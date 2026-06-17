@@ -19,6 +19,15 @@ def _missing_count(series: dict) -> int:
     return max(0, stats.get("episodeCount", 0) - stats.get("episodeFileCount", 0))
 
 
+def _is_available(series: dict, missing: int) -> bool:
+    """A series is available only if it has downloaded episodes and none are
+    missing. Requiring a file guards the edge case where every season is
+    unmonitored (episodeCount drops to 0, so missing is 0) but nothing is
+    actually downloaded — that must not read as available."""
+    stats = series.get("statistics", {})
+    return bool(series.get("monitored")) and stats.get("episodeFileCount", 0) > 0 and missing == 0
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): "sonarr_hacs/get_series",
     vol.Required("entry_id"): str,
@@ -43,7 +52,12 @@ async def ws_get_series(hass: HomeAssistant, connection, msg: dict) -> None:
     for s in coordinator.data["series"]:
         sid = s["id"]
         missing = _missing_count(s)
-        item = {**s, "inQueue": sid in queue_series_ids, "missingCount": missing}
+        item = {
+            **s,
+            "inQueue": sid in queue_series_ids,
+            "missingCount": missing,
+            "available": _is_available(s, missing),
+        }
         if sid in queue_by_series:
             q = queue_by_series[sid]
             item["queueItem"] = {
@@ -61,9 +75,9 @@ async def ws_get_series(hass: HomeAssistant, connection, msg: dict) -> None:
 
     filter_val = msg.get("filter")
     if filter_val == "available":
-        series_list = [s for s in series_list if s.get("monitored") and s["missingCount"] == 0]
+        series_list = [s for s in series_list if s["available"]]
     elif filter_val == "missing":
-        series_list = [s for s in series_list if s.get("monitored") and s["missingCount"] > 0]
+        series_list = [s for s in series_list if s.get("monitored") and not s["available"]]
     elif filter_val == "downloading":
         series_list = [s for s in series_list if s["inQueue"]]
     elif filter_val == "unmonitored":
@@ -75,7 +89,7 @@ async def ws_get_series(hass: HomeAssistant, connection, msg: dict) -> None:
     elif sort == "year":
         series_list.sort(key=lambda s: s.get("year", 0), reverse=True)
     elif sort == "status":
-        series_list.sort(key=lambda s: s["missingCount"] == 0, reverse=True)
+        series_list.sort(key=lambda s: s["available"], reverse=True)
     elif sort == "added":
         series_list.sort(key=lambda s: s.get("added", ""), reverse=True)
 

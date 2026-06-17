@@ -40,6 +40,7 @@ export interface Series {
   inLibrary?: boolean;
   inQueue?: boolean;
   missingCount?: number;
+  available?: boolean;
   queueItem?: {
     size: number;
     sizeleft: number;
