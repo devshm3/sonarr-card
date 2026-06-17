@@ -676,7 +676,7 @@ export class SonarrHacsCard extends LitElement {
   name: 'Sonarr Card',
   description: 'Browse and manage your Sonarr series library',
   preview: false,
-  documentationURL: 'https://github.com/YOUR_USERNAME/sonarr-card',
+  documentationURL: 'https://github.com/devshm3/sonarr-card',
 });
 
 console.info('%c SONARR-CARD %c 0.1.1 ', 'background:#3aafda;color:#1a1a1a;font-weight:700', 'background:#333;color:#fff');

@@ -1,11 +1,11 @@
 {
   "domain": "sonarr_hacs",
   "name": "Sonarr Card",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "homeassistant": "2024.1.0",
-  "codeowners": [],
+  "codeowners": ["@devshm3"],
   "config_flow": true,
-  "documentation": "https://github.com/YOUR_USERNAME/sonarr-card",
+  "documentation": "https://github.com/devshm3/sonarr-card",
   "iot_class": "local_polling",
   "requirements": []
 }
