@@ -26,7 +26,6 @@ export class SonarrHacsCard extends LitElement {
   @state() private _selectedSeries?: Series;
   @state() private _dialogSelectedSeries?: Series;
   @state() private _dialogOpen = false;
-  @state() private _addMode = false;
   @state() private _activeFilter = 'all';
   @state() private _searchTerm = '';
   @state() private _sonarrForced = false;
@@ -120,14 +119,34 @@ export class SonarrHacsCard extends LitElement {
     return this._pageSize > 0 && this._filteredSeries.length > this._pageSize;
   }
 
+  // Single source of truth for tab membership so badges, the displayed list,
+  // and the tab counts can never disagree.
+  private _matchesFilter(s: Series, key: string): boolean {
+    switch (key) {
+      case 'available': return !!s.available;
+      case 'missing': return !!s.monitored && !s.available;
+      case 'downloading': return !!s.inQueue;
+      case 'unmonitored': return !s.monitored;
+      default: return true;
+    }
+  }
+
+  // Filter the full library client-side for display, so the tab counts (read
+  // from the full _series) stay correct and switching tabs is instant.
+  private _applyActiveFilter(): void {
+    this._filteredSeries = this._activeFilter === 'all'
+      ? this._series
+      : this._series.filter(s => this._matchesFilter(s, this._activeFilter));
+  }
+
   private get _filterCounts(): Record<string, number> {
     const all = this._series;
     return {
       all: all.length,
-      available: all.filter(s => s.available).length,
-      missing: all.filter(s => s.monitored && !s.available).length,
-      unmonitored: all.filter(s => !s.monitored).length,
-      downloading: all.filter(s => s.inQueue).length,
+      available: all.filter(s => this._matchesFilter(s, 'available')).length,
+      missing: all.filter(s => this._matchesFilter(s, 'missing')).length,
+      downloading: all.filter(s => this._matchesFilter(s, 'downloading')).length,
+      unmonitored: all.filter(s => this._matchesFilter(s, 'unmonitored')).length,
     };
   }
 
@@ -143,17 +162,16 @@ export class SonarrHacsCard extends LitElement {
     this._error = undefined;
     try {
       const [series, cfg] = await Promise.all([
-        getSeries(this.hass, this._config.entry_id, {
-          filter: this._activeFilter !== 'all' ? this._activeFilter : undefined,
-          sort: this._config.default_sort,
-        }),
+        // Always fetch the full library; filtering is applied client-side so
+        // tab counts reflect the whole library, not just the active tab.
+        getSeries(this.hass, this._config.entry_id, { sort: this._config.default_sort }),
         getConfig(this.hass, this._config.entry_id),
       ]);
       this._series = series;
       this._qualityProfiles = cfg.quality_profiles;
       this._rootFolders = cfg.root_folders;
-      if (!this._addMode && !this._isSonarrView) {
-        this._filteredSeries = series;
+      if (!this._isSonarrView) {
+        this._applyActiveFilter();
         if (prevSelectedId != null) {
           this._selectedSeries = series.find(s => s.id === prevSelectedId) ?? this._selectedSeries;
         }
@@ -180,15 +198,6 @@ export class SonarrHacsCard extends LitElement {
     this._searchGen++;
     clearTimeout(this._debounceTimer);
 
-    if (this._addMode) {
-      if (this._searchTerm) {
-        this._debounceTimer = setTimeout(() => this._sonarrSearch(), 300);
-      } else {
-        this._filteredSeries = [];
-      }
-      return;
-    }
-
     this._sonarrForced = false;
     this._isSonarrView = false;
     const term = this._searchTerm.toLowerCase();
@@ -200,7 +209,7 @@ export class SonarrHacsCard extends LitElement {
         this._debounceTimer = setTimeout(() => this._sonarrSearch(), 400);
       }
     } else {
-      this._filteredSeries = this._series;
+      this._applyActiveFilter();
     }
   }
 
@@ -225,39 +234,14 @@ export class SonarrHacsCard extends LitElement {
     }
   }
 
-  private _enterAddMode(): void {
-    this._addMode = true;
-    this._searchTerm = '';
-    this._filteredSeries = [];
-    this._selectedSeries = undefined;
-    this.updateComplete.then(() => {
-      this.shadowRoot?.querySelector<HTMLInputElement>('.search')?.focus();
-    });
-  }
-
-  private _exitAddMode(): void {
-    this._addMode = false;
-    this._isSonarrView = false;
-    this._searchTerm = '';
-    this._selectedSeries = undefined;
-    this._filteredSeries = this._series;
-  }
-
-  private async _onFilterChange(key: string): Promise<void> {
+  private _onFilterChange(key: string): void {
     this._activeFilter = key;
     this._selectedSeries = undefined;
     this._dialogSelectedSeries = undefined;
     this._isSonarrView = false;
-    if (this._addMode) this._exitAddMode();
-    try {
-      this._series = await getSeries(this.hass, this._config.entry_id, {
-        filter: key !== 'all' ? key : undefined,
-        sort: this._config.default_sort,
-      });
-      this._filteredSeries = this._series;
-    } catch (e) {
-      this._error = String(e);
-    }
+    this._sonarrForced = false;
+    this._searchTerm = '';
+    this._applyActiveFilter();
   }
 
   private _onPosterClick(series: Series): void {
@@ -275,7 +259,8 @@ export class SonarrHacsCard extends LitElement {
       await addSeries(this.hass, this._config.entry_id, series, qualityProfileId, rootFolder, monitor as any, monitored);
       this._selectedSeries = undefined;
       this._dialogSelectedSeries = undefined;
-      if (this._addMode) this._exitAddMode();
+      this._searchTerm = '';
+      this._isSonarrView = false;
       await this._loadData();
       return undefined;
     } catch (e) {
@@ -365,7 +350,7 @@ export class SonarrHacsCard extends LitElement {
     onSearchAgain?: (e: CustomEvent) => void,
   ) {
     if (!series.length) {
-      return html`<div class="empty">${this._addMode && this._searchTerm ? 'No results on Sonarr' : 'No series found'}</div>`;
+      return html`<div class="empty">${this._searchTerm ? 'No results' : 'No series found'}</div>`;
     }
 
     const cols = this._config?.columns ?? 4;
@@ -507,12 +492,6 @@ export class SonarrHacsCard extends LitElement {
       white-space: nowrap;
     }
     .icon-btn:hover { background: color-mix(in srgb, var(--rc-text) 14%, transparent); }
-    .icon-btn.add-btn {
-      background: var(--rc-accent-container);
-      border-color: var(--rc-accent-container);
-      color: var(--rc-on-accent);
-    }
-    .icon-btn.add-btn:hover { filter: brightness(1.05); }
     .state-msg { color: var(--rc-text-secondary); padding: 40px 24px; text-align: center; }
     .error-msg { color: var(--error-color, #f44336); }
     .retry {
@@ -589,28 +568,19 @@ export class SonarrHacsCard extends LitElement {
     return html`
       <ha-card>
       <div class="header">
-        ${this._addMode ? html`
-          <button class="icon-btn" @click=${this._exitAddMode}>← Back</button>
-          <input class="search" type="search" placeholder="Search Sonarr to add a series…"
-            .value=${this._searchTerm} @input=${this._onSearchInput} />
-        ` : html`
-          <span class="title">${title}</span>
-          <input class="search" type="search" placeholder="Search library…"
-            .value=${this._searchTerm} @input=${this._onSearchInput} />
-          <button class="icon-btn add-btn" @click=${this._enterAddMode}>+ Add</button>
-          ${this._config.show_refresh_button !== false ? html`
-            <button class="icon-btn" @click=${() => this._loadData()} title="Refresh">↻</button>
-          ` : nothing}
-        `}
+        <span class="title">${title}</span>
+        <input class="search" type="search" placeholder="Search library or TVDB…"
+          .value=${this._searchTerm} @input=${this._onSearchInput} />
+        ${this._config.show_refresh_button !== false ? html`
+          <button class="icon-btn" @click=${() => this._loadData()} title="Refresh">↻</button>
+        ` : nothing}
       </div>
 
-      ${!this._addMode ? html`
-        <sonarr-filter-chips
-          .activeFilter=${this._activeFilter}
-          .counts=${showCounts ? this._filterCounts : undefined}
-          @filter-change=${(e: CustomEvent<string>) => this._onFilterChange(e.detail)}
-        ></sonarr-filter-chips>
-      ` : nothing}
+      <sonarr-filter-chips
+        .activeFilter=${this._activeFilter}
+        .counts=${showCounts ? this._filterCounts : undefined}
+        @filter-change=${(e: CustomEvent<string>) => this._onFilterChange(e.detail)}
+      ></sonarr-filter-chips>
 
       ${this._loading ? html`<div class="state-msg">Loading…</div>` : ''}
 
@@ -622,10 +592,8 @@ export class SonarrHacsCard extends LitElement {
       ` : ''}
 
       ${!this._loading && !this._error ? html`
-        ${this._addMode && !this._searchTerm ? html`
-          <div class="state-msg">Type a series name to search Sonarr</div>
-        ` : this._renderGrid(
-          this._addMode ? this._filteredSeries : this._displaySeries,
+        ${this._renderGrid(
+          this._displaySeries,
           this._selectedSeries,
           s => this._onPosterClick(s),
           this._onAddSeriesEvent,
@@ -633,16 +601,16 @@ export class SonarrHacsCard extends LitElement {
           this._onToggleMonitored,
           this._onSearchNow,
         )}
-        ${!this._addMode && this._hasMore ? html`
+        ${this._hasMore ? html`
           <button class="view-all" @click=${this._openDialog}>
             View all ${this._filteredSeries.length} series →
           </button>
         ` : ''}
-        ${!this._addMode && this._searchTerm && this._filteredSeries.length > 0 && !this._sonarrForced ? html`
+        ${this._searchTerm && this._filteredSeries.length > 0 && !this._sonarrForced ? html`
           <div style="padding:4px 16px 8px;text-align:right">
             <a style="color:var(--primary-color);font-size:.82rem;opacity:.85;text-decoration:none"
               href="#" @click=${(e: Event) => { e.preventDefault(); this._forceSearchSonarr(); }}
-            >Search Sonarr →</a>
+            >Search TVDB →</a>
           </div>
         ` : ''}
       ` : ''}
@@ -652,7 +620,7 @@ export class SonarrHacsCard extends LitElement {
         ${this._dialogOpen ? html`
           <div class="dialog-header">
             <span class="title">${title}</span>
-            <input class="search" type="search" placeholder="Search library…"
+            <input class="search" type="search" placeholder="Search library or TVDB…"
               .value=${this._searchTerm} @input=${this._onSearchInput} />
             <button class="icon-btn" @click=${() => this._dialog?.close()}>✕</button>
           </div>
@@ -675,7 +643,7 @@ export class SonarrHacsCard extends LitElement {
             <div style="padding:4px 16px 8px;text-align:right">
               <a style="color:var(--primary-color);font-size:.82rem;opacity:.85;text-decoration:none"
                 href="#" @click=${(e: Event) => { e.preventDefault(); this._forceSearchSonarr(); }}
-              >Search Sonarr →</a>
+              >Search TVDB →</a>
             </div>
           ` : ''}
         ` : ''}
