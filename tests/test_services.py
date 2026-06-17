@@ -17,6 +17,7 @@ def coordinator_with_api(hass):
     coordinator = MagicMock()
     coordinator.api = api
     coordinator.async_request_refresh = AsyncMock()
+    coordinator.async_refresh = AsyncMock()
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN]["test_entry_id"] = coordinator
     services.async_register_services(hass)
@@ -74,6 +75,8 @@ async def test_toggle_monitored_series_level(hass, coordinator_with_api):
     )
     coordinator.api.toggle_series_monitored.assert_awaited_once_with(1, False)
     coordinator.api.toggle_season_monitored.assert_not_awaited()
+    # toggle refreshes synchronously so the card re-reads fresh state
+    coordinator.async_refresh.assert_awaited_once()
 
 
 async def test_toggle_monitored_season_level(hass, coordinator_with_api):

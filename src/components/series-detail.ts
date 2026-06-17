@@ -28,6 +28,10 @@ export class SonarrSeriesDetail extends LitElement {
   @state() private _adding = false;
   @state() private _addError?: string;
   @state() private _confirmDelete = false;
+  // Optimistic monitored state so toggles flip instantly instead of waiting
+  // for the Sonarr round-trip; reconciled against fresh data in willUpdate.
+  @state() private _optimisticSeasons: Record<number, boolean> = {};
+  @state() private _optimisticSeries?: boolean;
 
   static styles = css`
     :host { display: block; }
@@ -133,15 +137,35 @@ export class SonarrSeriesDetail extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues): void {
-    if (changed.has('series')) {
-      this._confirmDelete = false;
-      this._addError = undefined;
-      this._adding = false;
-      this._profileId = undefined;
-      this._folder = undefined;
-      this._monitor = 'all';
-      this._monitored = true;
+    if (!changed.has('series')) return;
+    const prev = changed.get('series') as Series | undefined;
+    const sameSeries = prev != null && this.series != null && prev.id === this.series.id;
+    if (sameSeries) {
+      // Same series re-rendered (e.g. after a toggle refresh): drop only the
+      // optimistic toggles the server has now confirmed, so a momentarily
+      // stale refresh doesn't visibly revert a switch the user just flipped.
+      const seasons = this.series?.seasons ?? [];
+      const pending: Record<number, boolean> = {};
+      for (const [num, val] of Object.entries(this._optimisticSeasons)) {
+        const season = seasons.find(s => s.seasonNumber === Number(num));
+        if (season && season.monitored !== val) pending[Number(num)] = val;
+      }
+      this._optimisticSeasons = pending;
+      if (this._optimisticSeries !== undefined && this.series?.monitored === this._optimisticSeries) {
+        this._optimisticSeries = undefined;
+      }
+      return;
     }
+    // Switched to a different series: clear all transient state.
+    this._optimisticSeasons = {};
+    this._optimisticSeries = undefined;
+    this._confirmDelete = false;
+    this._addError = undefined;
+    this._adding = false;
+    this._profileId = undefined;
+    this._folder = undefined;
+    this._monitor = 'all';
+    this._monitored = true;
   }
 
   render() {
@@ -170,12 +194,15 @@ export class SonarrSeriesDetail extends LitElement {
   }
 
   private _renderManage(s: Series) {
+    const seriesMonitored = this._optimisticSeries ?? s.monitored;
     return html`
       <div class="seasons">
-        ${(s.seasons ?? []).map(season => html`
+        ${(s.seasons ?? []).map(season => {
+          const monitored = this._optimisticSeasons[season.seasonNumber] ?? season.monitored;
+          return html`
           <div class="season-row">
             <button
-              class="toggle ${season.monitored ? 'on' : ''}"
+              class="toggle ${monitored ? 'on' : ''}"
               title="Toggle monitored"
               @click=${() => this._toggleSeason(season)}
             ></button>
@@ -183,10 +210,10 @@ export class SonarrSeriesDetail extends LitElement {
             <span class="count">${this._seasonCounts(season)}</span>
             <button class="icon-btn" title="Search season" @click=${() => this._searchSeason(season)}>⌕</button>
           </div>
-        `)}
+        `;})}
         <div class="actions">
           <button class="action" @click=${this._toggleSeries}>
-            ${s.monitored ? '◉ Monitored' : '◯ Unmonitored'}
+            ${seriesMonitored ? '◉ Monitored' : '◯ Unmonitored'}
           </button>
           <button class="action" @click=${this._searchSeries}>⌕ Search all</button>
           ${this._confirmDelete ? html`
@@ -239,15 +266,19 @@ export class SonarrSeriesDetail extends LitElement {
   }
 
   private _toggleSeason(season: Season) {
+    const next = !(this._optimisticSeasons[season.seasonNumber] ?? season.monitored);
+    this._optimisticSeasons = { ...this._optimisticSeasons, [season.seasonNumber]: next };
     this.dispatchEvent(new CustomEvent('toggle-monitored', {
-      detail: { series: this.series, monitored: !season.monitored, seasonNumber: season.seasonNumber },
+      detail: { series: this.series, monitored: next, seasonNumber: season.seasonNumber },
       bubbles: true, composed: true,
     }));
   }
 
   private _toggleSeries() {
+    const next = !(this._optimisticSeries ?? this.series!.monitored);
+    this._optimisticSeries = next;
     this.dispatchEvent(new CustomEvent('toggle-monitored', {
-      detail: { series: this.series, monitored: !this.series!.monitored },
+      detail: { series: this.series, monitored: next },
       bubbles: true, composed: true,
     }));
   }

@@ -92,7 +92,9 @@ def async_register_services(hass: HomeAssistant) -> None:
             await coordinator.api.toggle_season_monitored(
                 call.data["series_id"], season_number, call.data["monitored"]
             )
-        await coordinator.async_request_refresh()
+        # Refresh synchronously (not the debounced request_refresh) so the card
+        # re-reads the updated monitored state immediately instead of stale data.
+        await coordinator.async_refresh()
 
     async def handle_trigger_search(call: ServiceCall) -> None:
         coordinator = hass.data[DOMAIN].get(call.data["entry_id"])
