@@ -57,6 +57,35 @@ async def test_delete_series_passes_delete_files(api):
         await api.delete_series(1, delete_files=True)
 
 
+async def test_delete_series_ignores_404(api):
+    # Series already gone from Sonarr returns 404 — deletion is idempotent and
+    # must not raise, so the card can treat it as a successful removal.
+    with aioresponses() as m:
+        m.delete("http://localhost:8989/api/v3/series/914", status=404)
+        await api.delete_series(914)
+
+
+async def test_delete_series_handles_non_json_200(api):
+    # Sonarr's DELETE returns 200 with an empty, non-JSON body. _request must
+    # not choke trying to decode it as JSON.
+    with aioresponses() as m:
+        m.delete(
+            "http://localhost:8989/api/v3/series/916",
+            status=200,
+            body="",
+            content_type="text/plain",
+        )
+        await api.delete_series(916)
+
+
+async def test_delete_series_raises_on_server_error(api):
+    # Non-404 errors must still surface so genuine failures aren't swallowed.
+    with aioresponses() as m:
+        m.delete("http://localhost:8989/api/v3/series/1", status=500)
+        with pytest.raises(aiohttp.ClientResponseError):
+            await api.delete_series(1)
+
+
 async def test_get_queue_unwraps_records(api):
     with aioresponses() as m:
         m.get(

@@ -266,9 +266,12 @@ export class SonarrHacsCard extends LitElement {
       await deleteSeries(this.hass, this._config.entry_id, series.id);
       this._selectedSeries = undefined;
       this._dialogSelectedSeries = undefined;
-      await this._loadData();
     } catch (e) {
       this._error = `Delete failed: ${e}`;
+    } finally {
+      // Always refresh so the grid reflects reality immediately, even if the
+      // delete reported an error (e.g. the series was already gone).
+      await this._loadData();
     }
   }
 
@@ -357,7 +360,7 @@ export class SonarrHacsCard extends LitElement {
           <sonarr-series-poster
             .series=${item}
             ?selected=${item.id === selectedSeries?.id}
-            ?showBadge=${this._config?.show_status_badges !== false}
+            .showBadge=${this._config?.show_status_badges !== false}
             .radius=${this._config?.poster_radius ?? 8}
             @poster-click=${() => onPosterClick(item)}
           ></sonarr-series-poster>
