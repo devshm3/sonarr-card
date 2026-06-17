@@ -32,38 +32,37 @@ export class SonarrSeriesDetail extends LitElement {
   static styles = css`
     :host { display: block; }
     .panel {
-      backdrop-filter: blur(8px);
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
+      background: var(--rc-surface-container, rgba(255, 255, 255, 0.04));
+      border: 1px solid var(--rc-outline, rgba(255, 255, 255, 0.08));
+      border-radius: var(--rc-radius, 12px);
       display: grid;
       gap: 16px;
       grid-template-columns: auto 1fr;
       padding: 16px;
     }
     .poster img { border-radius: 8px; display: block; width: 120px; }
-    h2 { font-size: 1.15rem; margin: 0 0 4px; color: var(--primary-text-color); }
-    .meta { color: var(--secondary-text-color); font-size: 0.82rem; line-height: 1.6; }
-    .overview { font-size: 0.88rem; line-height: 1.55; margin-top: 8px; color: var(--primary-text-color); }
+    h2 { font-size: 1.15rem; margin: 0 0 4px; color: var(--rc-text, var(--primary-text-color)); }
+    .meta { color: var(--rc-text-secondary, var(--secondary-text-color)); font-size: 0.82rem; line-height: 1.6; }
+    .overview { font-size: 0.88rem; line-height: 1.55; margin-top: 8px; color: var(--rc-text, var(--primary-text-color)); }
 
     .seasons { grid-column: 1 / -1; margin-top: 4px; }
     .season-row {
       align-items: center;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      border-bottom: 1px solid var(--rc-outline, rgba(255, 255, 255, 0.06));
       display: flex;
       gap: 10px;
       padding: 8px 2px;
     }
-    .season-row .name { flex: 1; font-size: 0.88rem; }
-    .season-row .count { color: var(--secondary-text-color); font-size: 0.8rem; }
+    .season-row .name { flex: 1; font-size: 0.88rem; color: var(--rc-text, var(--primary-text-color)); }
+    .season-row .count { color: var(--rc-text-secondary, var(--secondary-text-color)); font-size: 0.8rem; }
     .toggle {
-      background: rgba(255, 255, 255, 0.18);
+      background: color-mix(in srgb, var(--rc-text, #fff) 18%, transparent);
       border: none; border-radius: 11px;
       cursor: pointer; flex-shrink: 0;
       height: 18px; position: relative; width: 32px;
       transition: background 0.15s;
     }
-    .toggle.on { background: var(--primary-color); }
+    .toggle.on { background: var(--rc-accent, var(--primary-color)); }
     .toggle::after {
       background: #fff; border-radius: 50%; content: '';
       height: 14px; width: 14px; position: absolute; top: 2px; left: 2px;
@@ -71,36 +70,37 @@ export class SonarrSeriesDetail extends LitElement {
     }
     .toggle.on::after { left: 16px; }
     .icon-btn {
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 6px; color: var(--primary-text-color);
+      background: var(--rc-surface-container, rgba(255, 255, 255, 0.07));
+      border: 1px solid var(--rc-outline, rgba(255, 255, 255, 0.12));
+      border-radius: var(--rc-control-radius, 6px); color: var(--rc-text, var(--primary-text-color));
       cursor: pointer; flex-shrink: 0; font-size: 0.8rem; padding: 4px 8px;
     }
-    .icon-btn:hover { background: rgba(255, 255, 255, 0.13); }
+    .icon-btn:hover { background: color-mix(in srgb, var(--rc-text, #fff) 13%, transparent); }
 
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     button.action {
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 8px; color: var(--primary-text-color);
+      background: var(--rc-surface-container, rgba(255, 255, 255, 0.07));
+      border: 1px solid var(--rc-outline, rgba(255, 255, 255, 0.12));
+      border-radius: var(--rc-control-radius, 8px); color: var(--rc-text, var(--primary-text-color));
       cursor: pointer; font-size: 0.84rem; padding: 6px 14px;
       transition: background 0.15s;
     }
-    button.action:hover { background: rgba(255, 255, 255, 0.12); }
+    button.action:hover { background: color-mix(in srgb, var(--rc-text, #fff) 12%, transparent); }
     button.primary {
-      background: var(--primary-color); border-color: var(--primary-color);
-      color: var(--text-primary-color, #fff);
+      background: var(--rc-accent-container, var(--primary-color));
+      border-color: var(--rc-accent-container, var(--primary-color));
+      color: var(--rc-on-accent, var(--text-primary-color, #fff));
     }
     button.primary:disabled { opacity: 0.5; cursor: default; }
     button.danger { border-color: #f44336; color: #f44336; }
 
     .add-form { grid-column: 1 / -1; }
     .form-row { align-items: center; display: flex; gap: 10px; margin-bottom: 10px; }
-    .form-row label { font-size: 0.84rem; min-width: 120px; color: var(--secondary-text-color); }
+    .form-row label { font-size: 0.84rem; min-width: 120px; color: var(--rc-text-secondary, var(--secondary-text-color)); }
     select {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 6px; color: var(--primary-text-color);
+      background: var(--rc-surface-container, rgba(255, 255, 255, 0.06));
+      border: 1px solid var(--rc-outline, rgba(255, 255, 255, 0.1));
+      border-radius: var(--rc-control-radius, 6px); color: var(--rc-text, var(--primary-text-color));
       flex: 1; padding: 6px 10px;
     }
     .add-error { color: var(--error-color, #f44336); font-size: 0.8rem; margin-bottom: 8px; }
